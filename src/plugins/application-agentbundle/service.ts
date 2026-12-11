@@ -5,6 +5,8 @@ import {
   createFileApplication,
   type FileApplication,
 } from '../shared/file-application/files.js';
+import { matchesGlob } from 'node:path';
+import { verifyBundleSources } from './verify-sources.js';
 import { validateSkills } from './skills.js';
 import type { AgentbundleConfig } from './schema.js';
 import { checkAgentbundleApplication } from './doctor.js';
@@ -26,6 +28,25 @@ export async function createApplicationAgentbundle(
           throw error;
         });
       context.signal.throwIfAborted();
+      if (config.verification) {
+        const name = config.verification.contractFile;
+        if (
+          name &&
+          !operation.target.protected.some((pattern) =>
+            matchesGlob(name, pattern),
+          )
+        )
+          throw new OperationRejectedError(
+            'Contract file must be protected: ' + name,
+          );
+        await verifyBundleSources(
+          directory,
+          verified.manifest,
+          config.verification,
+          context.signal,
+          operation.target.protected,
+        );
+      }
       return {
         bundleDigest: verified.digest,
         bundleKind: verified.manifest.kind,

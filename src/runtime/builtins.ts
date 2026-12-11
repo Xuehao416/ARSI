@@ -8,6 +8,9 @@ import { claudeCodeDefinition } from '../plugins/agent-claudecode/index.js';
 import { openCodeDefinition } from '../plugins/agent-opencode/index.js';
 import { dshDefinition } from '../plugins/agent-dsh/index.js';
 import { codexDefinition } from '../plugins/agent-codex/index.js';
+import { harnessLedgerDefinition } from '../plugins/ledger-harness-evolve/index.js';
+import { harnessDebuggerDefinition } from '../plugins/debugger-harness-evolve/index.js';
+import { harnessProposerDefinition } from '../plugins/proposer-harness-evolve/index.js';
 import { proposerDefinition } from '../plugins/proposer-agent/index.js';
 import { operatorProposerDefinition } from '../plugins/proposer-operator/index.js';
 import { operatorSummarizerDefinition } from '../plugins/summarizer-operator/index.js';
@@ -37,6 +40,9 @@ export async function registerBuiltins(registry: Registry): Promise<void> {
     dshDefinition,
     openCodeDefinition,
     proposerDefinition,
+    harnessLedgerDefinition,
+    harnessDebuggerDefinition,
+    harnessProposerDefinition,
     operatorProposerDefinition,
     operatorSummarizerDefinition,
     gridProposerDefinition,
@@ -55,6 +61,7 @@ export async function registerBuiltins(registry: Registry): Promise<void> {
   for (const definition of definitions) registry.registerOperation(definition);
   for (const path of [
     'harness2/policy.yaml',
+    'harness-evolve/policy.yaml',
     'wikiskill/policy.yaml',
     'gym-rsi/policy.yaml',
     'operator-search/policy.yaml',

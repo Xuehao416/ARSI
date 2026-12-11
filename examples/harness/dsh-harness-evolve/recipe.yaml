@@ -1,0 +1,74 @@
+schemaVersion: rsi.recipe/v1
+id: dsh-harness-evolve
+application:
+  plugin: application.agentbundle
+  config:
+    target: { schema: ./target.yaml }
+    baseline: { directory: ./baseline }
+
+    verification:
+      contractFile: HARNESS_CONTRACT.md
+      staticSourceCheck: true
+      slotExports:
+        - directory: plugins/evolve-base/hooks
+          requiredExports: [id, events, handle]
+        - directory: plugins/evolve-base/tools
+          requiredExports: [id, toolSpec, execute]
+policy:
+  id: policy.harnessEvolve
+  config:
+    maxRounds: 2
+    k: 2
+    rolloutConcurrency: 1
+    dataset:
+      trainTaskIds:
+        - workbuddy/board-material-update-timeline-excel
+        - workbuddy/fund-product-table-normalize-L3-017
+      validationTaskIds:
+        - workbuddy/procurement-reconcile-L3-015
+      testTaskIds:
+        - workbuddy/analyst-forecast-extract-L3-018
+bindings:
+  agent:
+    plugin: agent.pi
+    config:
+      model: ${MODEL_NAME}
+      base_url: ${MODEL_ENDPOINT}
+      api_key: ${MODEL_API_KEY}
+      timeoutMs: 1800000
+      executionTimeoutMs: 3600000
+  ledger:
+    plugin: ledger.harness-evolve
+    config:
+      metric: meanReward
+  debugger:
+    plugin: debugger.harness-evolve
+    config:
+      agentRef: agent
+      supportedComponents: [prompt, skill, memory, hook, tool]
+      stage1Concurrency: 4
+      maxTrajectoryBytesPerRollout: 163840
+      maxAuditEventsPerRollout: 200
+      evidenceView: execution
+  proposer:
+    plugin: proposer.harness-evolve
+    config:
+      agentRef: agent
+      supportedComponents: [prompt, skill, memory, hook, tool]
+      requireCrossTaskPattern: false
+  evaluator:
+    plugin: evaluator.agentbench
+    config:
+      services:
+        default:
+          model: ${EVALUATOR_MODEL_NAME}
+          base_url: ${MODEL_ENDPOINT}
+          api_key: ${MODEL_API_KEY}
+      benchmark:
+        name: workbuddy
+        scenario: office
+        solver: { name: agentbundle }
+      scheduler: { name: local }
+      run: { timeoutSeconds: 4500 }
+budget:
+  elapsedWallMs: 259200000

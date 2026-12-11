@@ -64,3 +64,4 @@ export * from './plugin-types/index.js';
 
 export * from './models/agent-record.js';
 export * from './runtime/agent-execution.js';
+export * from './models/harness-evolve.js';

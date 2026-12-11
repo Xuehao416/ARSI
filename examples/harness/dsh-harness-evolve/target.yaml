@@ -1,0 +1,44 @@
+schemaVersion: rsi.target/v1
+id: target.dsh-harness-evolve
+entries:
+  - path: plugins/evolve-base/prompts/baseline.md
+    kind: file
+    description: General task instructions
+    changes: [modify]
+    content: { encoding: utf-8, minBytes: 1, maxBytes: 32768 }
+  - path: plugins/evolve-base/skills
+    kind: directory
+    description: Editable skills
+    include: ['*/SKILL.md']
+    changes: [create, modify, delete]
+    content: { encoding: utf-8, minBytes: 1, maxBytes: 65536 }
+  - path: plugins/evolve-base/memory
+    kind: directory
+    description: Editable memory
+    include: ['*.md']
+    changes: [create, modify, delete]
+    content: { encoding: utf-8, minBytes: 1, maxBytes: 65536 }
+  - path: plugins/evolve-base/hooks
+    kind: directory
+    description: Editable hooks
+    include: ['*.{js,mjs}']
+    changes: [create, modify, delete]
+    content: { encoding: utf-8, minBytes: 1, maxBytes: 65536 }
+  - path: plugins/evolve-base/tools
+    kind: directory
+    description: Editable tools
+    include: ['*.{js,mjs}']
+    changes: [create, modify, delete]
+    content: { encoding: utf-8, minBytes: 1, maxBytes: 65536 }
+protected:
+  [
+    HARNESS_CONTRACT.md,
+    bundle.yaml,
+    agent.yaml,
+    dependencies.lock,
+    '**/package.json',
+    '**/index.js',
+    '**/cordis.patch.yml',
+    '**/.env',
+  ]
+constraints: { maxChangedFiles: 10, maxChangedBytes: 131072 }

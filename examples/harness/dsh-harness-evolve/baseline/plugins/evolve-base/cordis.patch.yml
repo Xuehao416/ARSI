@@ -1,0 +1,3 @@
+- insert:
+    - id: evolve-base
+      name: '@agentbundle/dsh-evolve-base'

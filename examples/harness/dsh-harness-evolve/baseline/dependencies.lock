@@ -1,0 +1,6 @@
+# Dependency identity for the local plugin implementation; prompts and skills are candidate content, not locked external dependencies.
+bundle: dsh-harness-evolve-baseline
+plugins:
+  - name: '@agentbundle/dsh-evolve-base'
+    version: 0.1.0
+    source: ./plugins/evolve-base

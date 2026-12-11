@@ -1,0 +1,21 @@
+type: object
+additionalProperties: false
+required:
+  [
+    candidateRef,
+    currentCandidateRef,
+    bestTrainMeasurementRefs,
+    bestValidationMeasurementRef,
+    testMeasurementRef,
+    ledgerRef,
+    patternsRef,
+  ]
+properties:
+  candidateRef: { type: string, minLength: 1 }
+  currentCandidateRef: { type: string, minLength: 1 }
+  bestTrainMeasurementRefs:
+    { type: array, minItems: 1, items: { type: string, minLength: 1 } }
+  bestValidationMeasurementRef: { type: [string, 'null'] }
+  testMeasurementRef: { type: [string, 'null'] }
+  ledgerRef: { type: string, minLength: 1 }
+  patternsRef: { type: [string, 'null'] }

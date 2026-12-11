@@ -190,6 +190,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.1
         version: 1.32.1(supports-color@7.2.0)(zod@4.6.7)
+      acorn:
+        specifier: 8.19.0
+        version: 8.19.0
       agent-bundle-core:
         specifier: git+https://github.com/ARSI-LAB/agentbundle.git#0.0.2&path:/packages/core
         version: https://codeload.github.com/ARSI-LAB/agentbundle/tar.gz/2072b7c58e59a70dcba8f7355bcdf222e23d847b#path:/packages/core

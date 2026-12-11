@@ -1,0 +1,90 @@
+schemaVersion: rsi.recipe/v1
+id: dsh-harness-evolve-terminal-bench-4-0
+application:
+  plugin: application.agentbundle
+  config:
+    target: { schema: ./target.yaml }
+    baseline: { directory: ./baseline }
+
+    verification:
+      contractFile: HARNESS_CONTRACT.md
+      staticSourceCheck: true
+      slotExports:
+        - directory: plugins/evolve-base/hooks
+          requiredExports: [id, events, handle]
+        - directory: plugins/evolve-base/tools
+          requiredExports: [id, toolSpec, execute]
+policy:
+  id: policy.harnessEvolve
+  config:
+    maxRounds: 6
+    k: 2
+    rolloutConcurrency: 2
+    dataset:
+      # Sampled without replacement from 57 CPU tasks fitting the local Docker limits.
+      # Sorted task IDs with Python random.Random(20261210).sample(..., 15).
+      trainTaskIds:
+        - terminal-bench/vf2-speedup-networkx
+        - terminal-bench/ontology-kg-querying
+        - terminal-bench/gsea-proteomics
+        - terminal-bench/legacy-utility-triage
+        - terminal-bench/wal-recovery-ordering
+        - terminal-bench/freecad-platform-drawing
+        - terminal-bench/risk-scorer-replay
+        - terminal-bench/data-anonymization
+        - terminal-bench/kv-live-surgery
+        - terminal-bench/vllm-deepseek-streaming
+      validationTaskIds:
+        - terminal-bench/glycan-ms2-elucidation
+        - terminal-bench/coq-block-bound
+        - terminal-bench/interleaved-vigenere
+        - terminal-bench/nextjs-performance
+        - terminal-bench/cumulative-layout-shift
+      testTaskIds: []
+bindings:
+  agent:
+    plugin: agent.pi
+    config:
+      model: ${MODEL_NAME}
+      base_url: ${MODEL_ENDPOINT}
+      api_key: ${MODEL_API_KEY}
+      timeoutMs: 1800000
+      executionTimeoutMs: 3600000
+  ledger:
+    plugin: ledger.harness-evolve
+    config:
+      metric: successRate
+  debugger:
+    plugin: debugger.harness-evolve
+    config:
+      agentRef: agent
+      supportedComponents: [prompt, skill, memory, hook, tool]
+      stage1Concurrency: 4
+      maxTrajectoryBytesPerRollout: 163840
+      maxAuditEventsPerRollout: 200
+      evidenceView: execution
+  proposer:
+    plugin: proposer.harness-evolve
+    config:
+      agentRef: agent
+      supportedComponents: [prompt, skill, memory, hook, tool]
+      requireCrossTaskPattern: false
+  evaluator:
+    plugin: evaluator.agentbench
+    config:
+      services:
+        default:
+          model: ${EVALUATOR_MODEL_NAME}
+          base_url: ${MODEL_ENDPOINT}
+          api_key: ${MODEL_API_KEY}
+      benchmark:
+        name: terminalbench
+        version: '4.0'
+        solver: { name: agentbundle }
+      environment:
+        platform: linux/amd64
+      scheduler:
+        name: local
+        concurrency: 1
+budget:
+  elapsedWallMs: 259200000

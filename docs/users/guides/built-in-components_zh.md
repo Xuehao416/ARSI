@@ -19,6 +19,7 @@
 | Policy                                                         | 适用场景                                             | 使用说明                                                                    |
 | -------------------------------------------------------------- | ---------------------------------------------------- | --------------------------------------------------------------------------- |
 | `policy.harness2`（[论文](https://arxiv.org/abs/2610.14224)）  | 尝试多种 Agent 改进方案，按最终交付质量选择结果。`deliveries` 保存选中结果，`missingDeliveries` 列出未选出结果的任务及原因。    | [README](../../../examples/harness/dsh-harness2/README.md)                  |
+| `policy.harnessEvolve` | 根据训练诊断演进完整 Harness，使用独立验证集选择最佳候选。 | [README](../../../examples/harness/dsh-harness-evolve/README.md) |
 | `policy.wikiskill`（[论文](https://arxiv.org/abs/2608.27454)） | 根据训练任务的经验持续改进 Agent 的 Skill。          | [README](../../../examples/harness/dsh-wikiskill/README.md)                 |
 | `policy.gepa` | 通过反馈驱动的变异和种群搜索优化模块化提示词。 | [README](../../../examples/harness/dsh-gepa/README.md) |
 | `policy.parameter-agent` | 先建立可测量的基线，再由 Agent 提出并验证推理引擎参数。 | [README](../../../examples/artifacts/inference/parameter-agent/README.md) |
@@ -39,6 +40,7 @@ Agent、Grid 和 Optuna 都会在搜索前评测初始配置一次。请提供�
 | Application | [`application.inference`](#application)         | 管理推理服务的配置版本和运行实例。                                    | 调整批处理、并发等服务参数。                 |
 | Application | [`application.kernel`](#application)            | 管理 Triton-Ascend 算子源码版本和评测工作目录。                       | 优化 NPU 算子代码。                          |
 | Proposer    | `proposer.agent`                                | 根据优化目标和执行证据调用模型修改文件。                              | 改进提示词、Skill 或代码。                   |
+| Debugger / Proposer / Ledger | `debugger.harness-evolve`, `proposer.harness-evolve`, `ledger.harness-evolve` | 诊断训练轨迹，一次交付候选与改动清单，并分别跟踪当前候选和验证最佳候选。 | `policy.harnessEvolve` |
 | Proposer    | `proposer.operator`                             | 根据源码分析、评测或性能分析结果生成和修复算子候选。                  | 迭代改进算子实现。                           |
 | Proposer    | `proposer.grid`                                 | 按预设取值逐一生成参数组合。                                          | 取值有限、组合较少的参数搜索。               |
 | Proposer    | `proposer.optuna`                               | 通过 Optuna 提出参数组合并接收评测反馈。                              | 在有限预算内逐步调优。                       |
@@ -64,6 +66,8 @@ Agent、Grid 和 Optuna 都会在搜索前评测初始配置一次。请提供�
 `summarizer.operator` 通过 `register_insight` 记录去重后的经验，并从最终回复中读取总结。
 
 ## Application
+
+Recipe 可通过 `application.config.verification` 开启契约和 JavaScript 源码检查。DSH Harness 演进示例保护 `HARNESS_CONTRACT.md`，并在候选进入评测前校验声明的 Hook 和 Tool 导出。
 
 Application 根据初始内容创建候选版本，检查并提交修改，并为评测准备和释放运行实例。`application.agentbundle` 管理 Agent Bundle，`application.inference` 管理推理服务配置与实例，`application.kernel` 管理 Triton-Ascend 算子源码与评测工作目录。算子基线中由 `entryFile` 指定的入口文件需要提供可调用的 `kernel_function`，环境与配置见[算子优化示例](../../../examples/artifacts/kernel/transpose-copy/README.zh-CN.md)。
 

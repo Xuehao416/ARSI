@@ -19,3 +19,6 @@ export * from './selector-metrics.js';
 export * from './proposer-iterative.js';
 export * from './proposer-operator.js';
 export * from './summarizer-operator.js';
+export * from './harness-evolve-debugger.js';
+export * from './harness-evolve-ledger.js';
+export * from './harness-evolve-proposer.js';

@@ -19,6 +19,7 @@ Choose a built-in Policy for your optimization needs; see its README for configu
 | Policy                                                         | Typical use                                                                                                     | Usage guide                                                              |
 | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
 | `policy.harness2` ([paper](https://arxiv.org/abs/2610.14224))  | Try different Agent improvements and select results by final deliverable quality. `deliveries` lists selected results and `missingDeliveries` lists tasks without a selection and the reasons.                               | [README](../../../examples/harness/dsh-harness2/README.md)               |
+| `policy.harnessEvolve` | Evolve a full harness using training diagnoses and a separate validation split. | [README](../../../examples/harness/dsh-harness-evolve/README.md) |
 | `policy.wikiskill` ([paper](https://arxiv.org/abs/2608.27454)) | Improve Agent skills using experience from training tasks.                                                      | [README](../../../examples/harness/dsh-wikiskill/README.md)              |
 | `policy.gepa` | Optimize modular prompts through reflective proposals and population search. | [README](../../../examples/harness/dsh-gepa/README.md) |
 | `policy.parameter-agent` | Establish a measurable baseline and tune inference-engine parameters with Agent proposals. | [README](../../../examples/artifacts/inference/parameter-agent/README.md) |
@@ -39,6 +40,7 @@ Agent, Grid, and Optuna each evaluate the initial configuration once before sear
 | Application   | [`application.inference`](#application)         | Manage inference configuration versions and service instances.                                                           | Tune batching, concurrency, and other service parameters.                               |
 | Application   | [`application.kernel`](#application)            | Manage Triton-Ascend source versions and evaluation workspaces.                                                          | Optimize NPU kernel code.                                                               |
 | Proposer      | `proposer.agent`                                | Use a model to edit files based on optimization goals and execution evidence.                                            | Improve prompts, skills, or code.                                                       |
+| Debugger / Proposer / Ledger | `debugger.harness-evolve`, `proposer.harness-evolve`, `ledger.harness-evolve` | Diagnose training traces, deliver a candidate and manifest together, and track the latest and best candidates independently. | `policy.harnessEvolve` |
 | Proposer      | `proposer.operator`                             | Generate and repair kernel candidates using source analysis, evaluation, or profiling results.                           | Improve kernel implementations iteratively.                                             |
 | Proposer      | `proposer.grid`                                 | Generate parameter combinations from predefined values.                                                                  | Search a small parameter space with a finite set of choices.                            |
 | Proposer      | `proposer.optuna`                               | Propose parameter combinations through Optuna and receive evaluation feedback.                                           | Tune parameters iteratively within a limited budget.                                    |
@@ -64,6 +66,8 @@ Agent, Grid, and Optuna each evaluate the initial configuration once before sear
 `summarizer.operator` records distinct insights submitted through `register_insight` and reads the summary from the final reply.
 
 ## Application
+
+A Recipe can opt into contract and JavaScript source checks using `application.config.verification`. The DSH harness evolution example protects `HARNESS_CONTRACT.md` and checks the declared hook and tool exports before a candidate can be evaluated.
 
 An Application initializes candidate versions, validates and commits changes, and acquires and releases instances for evaluation. `application.agentbundle` manages Agent Bundles; `application.inference` manages inference service configurations and instances; `application.kernel` manages Triton-Ascend source code and evaluation workspaces. The kernel entry file specified by `entryFile` in the baseline must export a callable `kernel_function`. See the [operator optimization example](../../../examples/artifacts/kernel/transpose-copy/README.md) for setup and configuration.
 

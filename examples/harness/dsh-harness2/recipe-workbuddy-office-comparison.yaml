@@ -1,0 +1,58 @@
+schemaVersion: rsi.recipe/v1
+id: dsh-harness2-workbuddy-office-comparison
+application:
+  plugin: application.agentbundle
+  config:
+    target:
+      schema: ./target.yaml
+    baseline:
+      directory: ./baseline
+policy:
+  id: policy.harness2
+  input:
+    candidateRef: ${{ application.initialCandidate }}
+  config:
+    k: 2
+    concurrency: 2
+    dataset:
+      taskIds:
+        - workbuddy/board-material-update-timeline-excel
+        - workbuddy/fund-product-table-normalize-L3-017
+        - workbuddy/procurement-reconcile-L3-015
+        - workbuddy/analyst-forecast-extract-L3-018
+        - workbuddy/api-usage-explain-cli-l3-001
+        - workbuddy/calendar-dida-sync-state
+        - workbuddy/channel-period-compare-L4-017
+        - workbuddy/cloudagent-sdk-doc-validation-report
+        - workbuddy/contract-extract-L3-014
+        - workbuddy/cross-week-dashboard-migration
+bindings:
+  agent:
+    plugin: agent.pi
+    config:
+      model: ${MODEL_NAME}
+      base_url: ${MODEL_ENDPOINT}
+      api_key: ${MODEL_API_KEY}
+      timeoutMs: 1800000
+      executionTimeoutMs: 3600000
+  evaluator:
+    plugin: evaluator.agentbench
+    config:
+      services:
+        default:
+          model: ${EVALUATOR_MODEL_NAME}
+          base_url: ${MODEL_ENDPOINT}
+          api_key: ${MODEL_API_KEY}
+      benchmark:
+        name: workbuddy
+        version: '1.0'
+        scenario: office
+        solver:
+          name: agentbundle
+      scheduler:
+        name: local
+        concurrency: 2
+      run:
+        timeoutSeconds: 4500
+budget:
+  elapsedWallMs: 259200000

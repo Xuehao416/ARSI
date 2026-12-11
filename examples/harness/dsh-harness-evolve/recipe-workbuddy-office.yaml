@@ -1,0 +1,88 @@
+schemaVersion: rsi.recipe/v1
+id: dsh-harness-evolve-workbuddy-office
+application:
+  plugin: application.agentbundle
+  config:
+    target: { schema: ./target.yaml }
+    baseline: { directory: ./baseline }
+
+    verification:
+      contractFile: HARNESS_CONTRACT.md
+      staticSourceCheck: true
+      slotExports:
+        - directory: plugins/evolve-base/hooks
+          requiredExports: [id, events, handle]
+        - directory: plugins/evolve-base/tools
+          requiredExports: [id, toolSpec, execute]
+policy:
+  id: policy.harnessEvolve
+  config:
+    maxRounds: 5
+    k: 2
+    rolloutConcurrency: 2
+    dataset:
+      trainTaskIds:
+        - workbuddy/board-material-update-timeline-excel
+        - workbuddy/fund-product-table-normalize-L3-017
+        - workbuddy/procurement-reconcile-L3-015
+        - workbuddy/analyst-forecast-extract-L3-018
+        - workbuddy/api-usage-explain-cli-l3-001
+        - workbuddy/calendar-dida-sync-state
+        - workbuddy/channel-period-compare-L4-017
+        - workbuddy/cloudagent-sdk-doc-validation-report
+        - workbuddy/contract-extract-L3-014
+        - workbuddy/cross-week-dashboard-migration
+      # Sampled from the remaining Office tasks with seed 20261210.
+      validationTaskIds:
+        - workbuddy/trade-pnl-positions-L4-007
+        - workbuddy/monitoring-weekly-draft-followup
+        - workbuddy/service-channel-ticket-daily
+        - workbuddy/invoice-email-archive-manifest
+        - workbuddy/furniture-refinish-L3-016
+      testTaskIds: []
+bindings:
+  agent:
+    plugin: agent.pi
+    config:
+      model: ${MODEL_NAME}
+      base_url: ${MODEL_ENDPOINT}
+      api_key: ${MODEL_API_KEY}
+      timeoutMs: 1800000
+      executionTimeoutMs: 3600000
+  ledger:
+    plugin: ledger.harness-evolve
+    config:
+      metric: successRate
+  debugger:
+    plugin: debugger.harness-evolve
+    config:
+      agentRef: agent
+      supportedComponents: [prompt, skill, memory, hook, tool]
+      stage1Concurrency: 4
+      maxTrajectoryBytesPerRollout: 163840
+      maxAuditEventsPerRollout: 200
+      evidenceView: execution
+  proposer:
+    plugin: proposer.harness-evolve
+    config:
+      agentRef: agent
+      supportedComponents: [prompt, skill, memory, hook, tool]
+      requireCrossTaskPattern: false
+  evaluator:
+    plugin: evaluator.agentbench
+    config:
+      services:
+        default:
+          model: ${EVALUATOR_MODEL_NAME}
+          base_url: ${MODEL_ENDPOINT}
+          api_key: ${MODEL_API_KEY}
+          maxTokens: 65536
+      benchmark:
+        name: workbuddy
+        version: '1.0'
+        scenario: office
+        solver: { name: agentbundle }
+      scheduler: { name: local, concurrency: 2 }
+      run: { timeoutSeconds: 4500 }
+budget:
+  elapsedWallMs: 259200000

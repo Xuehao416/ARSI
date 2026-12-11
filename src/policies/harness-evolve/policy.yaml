@@ -1,0 +1,284 @@
+schemaVersion: rsi.policy/v1
+id: policy.harnessEvolve
+description: Observability-driven full-harness evolution with two-stage diagnosis, unified candidate+manifest delivery, per-round train/validation evaluation, agent-driven partial rollback, and deterministic attribution ledger.
+input_schema:
+  $ref: ../../contracts/policies/candidate-input.yaml
+input:
+  candidateRef: ${{ application.initialCandidate }}
+config_schema:
+  $ref: ./schemas/config.yaml
+state_schema:
+  type: object
+  additionalProperties: false
+  required:
+    - currentCandidateRef
+    - currentTrainMeasurements
+    - previousCandidateRef
+    - bestCandidateRef
+    - bestTrainMeasurements
+    - bestValidationMeasurementRef
+    - ledgerStateRef
+    - lastAttributionReportRef
+    - priorPatternsRef
+    - round
+    - testMeasurementRef
+  properties:
+    currentCandidateRef: { type: string, minLength: 1 }
+    currentTrainMeasurements:
+      { type: array, items: { type: string, minLength: 1 } }
+    previousCandidateRef: { type: ['string', 'null'] }
+    bestCandidateRef: { type: string, minLength: 1 }
+    bestTrainMeasurements:
+      { type: array, items: { type: string, minLength: 1 } }
+    bestValidationMeasurementRef: { type: ['string', 'null'] }
+    ledgerStateRef: { type: ['string', 'null'] }
+    lastAttributionReportRef: { type: ['string', 'null'] }
+    priorPatternsRef: { type: ['string', 'null'] }
+    round: { type: integer, minimum: 0 }
+    testMeasurementRef: { type: ['string', 'null'] }
+state:
+  currentCandidateRef: ${{ input.candidateRef }}
+  currentTrainMeasurements: []
+  previousCandidateRef: null
+  bestCandidateRef: ${{ input.candidateRef }}
+  bestTrainMeasurements: []
+  bestValidationMeasurementRef: null
+  ledgerStateRef: null
+  lastAttributionReportRef: null
+  priorPatternsRef: null
+  round: 0
+  testMeasurementRef: null
+output_schema:
+  $ref: ./schemas/output.yaml
+require:
+  agent:
+    contract: contract.agent
+  evaluator:
+    contract: contract.agentbench
+  ledger:
+    contract: contract.harness-evolve-ledger
+  debugger:
+    contract: contract.harness-evolve-debugger
+  proposer:
+    contract: contract.harness-evolve-proposer
+defaults:
+  bindings:
+    agent:
+      plugin: agent.pi
+      config:
+        model: ${MODEL_NAME}
+        base_url: ${MODEL_ENDPOINT}
+        api_key: ${MODEL_API_KEY}
+        retries: 3
+        retryBaseDelayMs: 2000
+    ledger:
+      plugin: ledger.harness-evolve
+      config:
+        metric: successRate
+    debugger:
+      plugin: debugger.harness-evolve
+      config:
+        agentRef: agent
+        stage1Prompt: ./prompts/debugger-stage1.md
+        stage2Prompt: ./prompts/debugger-stage2.md
+        stage1Concurrency: 4
+        evidenceView: execution
+    proposer:
+      plugin: proposer.harness-evolve
+      config:
+        agentRef: agent
+        prompt: ./prompts/proposer.md
+steps:
+  - id: validate_disjoint_splits
+    type: foreach
+    foreach: ${{ concat(concat(config.dataset.trainTaskIds, config.dataset.validationTaskIds), config.dataset.testTaskIds) }}
+    as: taskId
+    key: ${{ taskId }}
+    concurrency: 1
+    steps: []
+  - id: init_ledger
+    type: invoke
+    use: ledger
+    with:
+      action: initialize
+      baselineCandidateRef: ${{ state.currentCandidateRef }}
+      trainTaskIds: ${{ config.dataset.trainTaskIds }}
+      validationTaskIds: ${{ config.dataset.validationTaskIds }}
+      k: ${{ config.k }}
+  - id: baseline_validation
+    type: if
+    if: ${{ size(config.dataset.validationTaskIds) > 0 }}
+    then:
+      steps:
+        - id: eval_baseline_val
+          type: invoke
+          use: evaluator
+          with:
+            candidateRef: ${{ state.currentCandidateRef }}
+            taskIds: ${{ config.dataset.validationTaskIds }}
+      output: ${{ steps.eval_baseline_val.output.measurementRef }}
+    else:
+      steps: []
+      output: null
+  - id: baseline_train_rollouts
+    type: foreach
+    foreach: ${{ range(0, config.k) }}
+    as: repeat
+    key: ${{ repeat }}
+    concurrency: ${{ config.rolloutConcurrency }}
+    steps:
+      - id: eval_baseline_train
+        type: invoke
+        use: evaluator
+        with:
+          candidateRef: ${{ state.currentCandidateRef }}
+          taskIds: ${{ config.dataset.trainTaskIds }}
+    output: ${{ steps.eval_baseline_train.output.measurementRef }}
+  - id: record_baseline
+    type: invoke
+    use: ledger
+    with:
+      action: record_baseline
+      stateRef: ${{ steps.init_ledger.output.stateRef }}
+      candidateRef: ${{ state.currentCandidateRef }}
+      trainMeasurementRefs: ${{ steps.baseline_train_rollouts.output }}
+      validationMeasurementRef: ${{ steps.baseline_validation.output }}
+  - id: save_baseline
+    type: state
+    state:
+      currentTrainMeasurements: ${{ steps.baseline_train_rollouts.output }}
+      bestCandidateRef: ${{ state.currentCandidateRef }}
+      bestTrainMeasurements: ${{ steps.baseline_train_rollouts.output }}
+      bestValidationMeasurementRef: ${{ steps.baseline_validation.output }}
+      ledgerStateRef: ${{ steps.record_baseline.output.stateRef }}
+  - id: evolve
+    type: loop
+    maxIterations: ${{ config.maxRounds }}
+    steps:
+      - id: diagnose
+        type: invoke
+        use: debugger
+        with:
+          round: ${{ loop.index + 1 }}
+          candidateRef: ${{ state.currentCandidateRef }}
+          measurementRefs: ${{ state.currentTrainMeasurements }}
+          ledgerStateRef: ${{ state.ledgerStateRef }}
+          priorPatternsRef: ${{ state.priorPatternsRef }}
+      - id: previous_sources
+        type: if
+        if: ${{ state.previousCandidateRef != null }}
+        then:
+          steps: []
+          output:
+            - candidateRef: ${{ state.previousCandidateRef }}
+        else:
+          steps: []
+          output: []
+      - id: propose
+        type: invoke
+        use: proposer
+        with:
+          parent: ${{ state.currentCandidateRef }}
+          goal: Read delivery/candidate/HARNESS_CONTRACT.md, act on prior attribution (including partial rollback when needed), and evolve authorized harness components with a verifiable Change Manifest.
+          sources: ${{ steps.previous_sources.output }}
+          diagnosisRef: ${{ steps.diagnose.output.diagnosisRef }}
+          patternsRef: ${{ steps.diagnose.output.patternsRef }}
+          attributionReportRef: ${{ state.lastAttributionReportRef }}
+          ledgerStateRef: ${{ state.ledgerStateRef }}
+          evidenceRefs: ${{ state.currentTrainMeasurements }}
+      - id: stop_if_no_change
+        type: if
+        if: ${{ steps.propose.output.status == 'no-change' }}
+        then:
+          steps:
+            - id: save_patterns_before_stop
+              type: state
+              state:
+                priorPatternsRef: ${{ steps.diagnose.output.patternsRef }}
+                round: ${{ loop.index + 1 }}
+            - id: stop_loop
+              type: control
+              control: break
+      - id: candidate_validation
+        type: if
+        if: ${{ size(config.dataset.validationTaskIds) > 0 }}
+        then:
+          steps:
+            - id: eval_candidate_val
+              type: invoke
+              use: evaluator
+              with:
+                candidateRef: ${{ steps.propose.output.candidateRef }}
+                taskIds: ${{ config.dataset.validationTaskIds }}
+          output: ${{ steps.eval_candidate_val.output.measurementRef }}
+        else:
+          steps: []
+          output: null
+      - id: candidate_train_rollouts
+        type: foreach
+        foreach: ${{ range(0, config.k) }}
+        as: repeat
+        key: ${{ repeat }}
+        concurrency: ${{ config.rolloutConcurrency }}
+        steps:
+          - id: eval_candidate_train
+            type: invoke
+            use: evaluator
+            with:
+              candidateRef: ${{ steps.propose.output.candidateRef }}
+              taskIds: ${{ config.dataset.trainTaskIds }}
+        output: ${{ steps.eval_candidate_train.output.measurementRef }}
+      - id: record_round
+        type: invoke
+        use: ledger
+        with:
+          action: record_round
+          stateRef: ${{ state.ledgerStateRef }}
+          round: ${{ loop.index + 1 }}
+          candidateRef: ${{ steps.propose.output.candidateRef }}
+          parentCandidateRef: ${{ state.currentCandidateRef }}
+          manifestRef: ${{ steps.propose.output.manifestRef }}
+          trainMeasurementRefs: ${{ steps.candidate_train_rollouts.output }}
+          validationMeasurementRef: ${{ steps.candidate_validation.output }}
+      - id: save_round
+        type: state
+        state:
+          previousCandidateRef: ${{ state.currentCandidateRef }}
+          currentCandidateRef: ${{ steps.record_round.output.currentCandidateRef }}
+          currentTrainMeasurements: ${{ steps.candidate_train_rollouts.output }}
+          bestCandidateRef: ${{ steps.record_round.output.bestCandidateRef }}
+          bestTrainMeasurements: ${{ steps.record_round.output.bestTrainMeasurementRefs }}
+          bestValidationMeasurementRef: ${{ steps.record_round.output.bestValidationMeasurementRef }}
+          ledgerStateRef: ${{ steps.record_round.output.stateRef }}
+          lastAttributionReportRef: ${{ steps.record_round.output.attributionReportRef }}
+          priorPatternsRef: ${{ steps.diagnose.output.patternsRef }}
+          round: ${{ loop.index + 1 }}
+  - id: finalize
+    type: invoke
+    use: ledger
+    with:
+      action: finalize
+      stateRef: ${{ state.ledgerStateRef }}
+  - id: evaluate_test
+    type: if
+    if: ${{ size(config.dataset.testTaskIds) > 0 }}
+    then:
+      steps:
+        - id: run_test
+          type: invoke
+          use: evaluator
+          with:
+            candidateRef: ${{ steps.finalize.output.bestCandidateRef }}
+            taskIds: ${{ config.dataset.testTaskIds }}
+        - id: save_test
+          type: state
+          state:
+            testMeasurementRef: ${{ steps.run_test.output.measurementRef }}
+output:
+  candidateRef: ${{ steps.finalize.output.bestCandidateRef }}
+  currentCandidateRef: ${{ steps.finalize.output.currentCandidateRef }}
+  bestTrainMeasurementRefs: ${{ steps.finalize.output.bestTrainMeasurementRefs }}
+  bestValidationMeasurementRef: ${{ steps.finalize.output.bestValidationMeasurementRef }}
+  testMeasurementRef: ${{ state.testMeasurementRef }}
+  ledgerRef: ${{ steps.finalize.output.ledgerRef }}
+  patternsRef: ${{ state.priorPatternsRef }}
