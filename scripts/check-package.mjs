@@ -481,13 +481,16 @@ export function register(registry) {
       'application.agentbundle',
       'application.inference',
       'application.kernel',
+      'debugger.harness-evolve',
       'evaluator.agentbench',
       'evaluator.gym',
       'evaluator.inferencebench',
       'evaluator.operatorbench',
+      'ledger.harness-evolve',
       'memory.agent',
       'proposer.agent',
       'proposer.grid',
+      'proposer.harness-evolve',
       'proposer.operator',
       'proposer.optuna',
       'proposer.pareto-evolution',
@@ -505,6 +508,7 @@ export function register(registry) {
       'policy.gepa',
       'policy.gym-rsi',
       'policy.harness2',
+      'policy.harnessEvolve',
       'policy.operator-search',
       'policy.parameter-agent',
       'policy.parameter-grid',
@@ -513,7 +517,12 @@ export function register(registry) {
     ],
     'all built-in policies ship in the archive',
   );
-  for (const name of ['dsh-harness2', 'dsh-wikiskill', 'dsh-gepa']) {
+  for (const name of [
+    'dsh-harness2',
+    'dsh-harness-evolve',
+    'dsh-wikiskill',
+    'dsh-gepa',
+  ]) {
     const example = join(outside, name);
     await cp(join(root, 'examples/harness', name), example, {
       recursive: true,
@@ -724,7 +733,7 @@ assert.equal(runtime.context.traceId,'consumer');
 const standalonePolicy=new Policy({schemaVersion:'rsi.policy/v1',id:'consumer.policy',input_schema:{type:'object'},output_schema:{type:'object'},steps:[],output:{value:7}});
 assert.deepEqual(await standalonePolicy.execute({application:{},context:context.extend({signal:new AbortController().signal}),invoke:async()=>{throw new Error('Unexpected plugin call');},checkpoint:async()=>{}}),{value:7},'installed Policy supports direct construction and execution');
 try {
- for(const name of ['dsh-harness2','dsh-wikiskill','dsh-gepa','parameter-grid','parameter-tpe','parameter-agent']){
+ for(const name of ['dsh-harness2','dsh-harness-evolve','dsh-wikiskill','dsh-gepa','parameter-grid','parameter-tpe','parameter-agent']){
   const recipe=await Recipe.load(resolve(${JSON.stringify(outside)},name,'recipe.yaml'),runtime.registry);
   assert.equal(recipe.schemaVersion,'rsi.recipe/v1','installed package resolves example bindings and Policy schemas');
   if(name==='dsh-harness2')assert.equal(recipe.memory.plugin,'memory.agent','installed consumer assembles managed Memory');
@@ -793,6 +802,15 @@ try {
    assert.deepEqual(policy.requirements.evolutionProposer,iterativeProposerContract,'installed GEPA Policy uses the shared iterative proposer contract');
    assert.deepEqual(runtime.registry.get('proposer.pareto-evolution').contract,iterativeProposerContract,'installed Pareto evolution proposer uses the shared iterative proposer contract');
    assert.deepEqual(runtime.registry.get('proposer.optuna').contract,iterativeProposerContract,'installed Optuna and Pareto evolution share one iterative proposer contract');
+  }else if(id==='policy.harnessEvolve'){
+   for(const [name,contract] of [
+    ['debugger',publicApi.harnessDebuggerContract],
+    ['ledger',publicApi.harnessLedgerContract],
+    ['proposer',publicApi.harnessProposerContract],
+   ]){
+    assert.deepEqual(policy.requirements[name],contract);
+    assert.deepEqual(runtime.registry.get(name+'.harness-evolve').contract,contract);
+   }
   }else{
    const requirement=policy.requirements.invariantProposer??policy.requirements.proposer;
    assert.deepEqual(requirement,id==='policy.parameter-grid'?gridProposerContract:id==='policy.parameter-optuna'?iterativeProposerContract:id==='policy.operator-search'?operatorProposerContract:proposerContract,'installed Policy and implementation share the public Proposer type');
@@ -803,7 +821,10 @@ try {
   }
   const bindings=policy.defaults.bindings??{};
   for(const binding of Object.values(bindings)){
-   if(binding.config?.prompt)assert.ok((await readFile(await packageResource(resolve(dirname(path),binding.config.prompt)),'utf8')).length);
+   for(const field of ['prompt','stage1Prompt','stage2Prompt']){
+    const prompt=binding.config?.[field];
+    if(prompt)assert.ok((await readFile(await packageResource(resolve(dirname(path),prompt)),'utf8')).length);
+   }
    for(const skill of binding.config?.skills??[]){
     const resource=await packageResource(resolve(dirname(path),skill));
     assert.ok((await readFile(await packageResource((await stat(resource)).isDirectory()?resolve(resource,'SKILL.md'):resource),'utf8')).length);
